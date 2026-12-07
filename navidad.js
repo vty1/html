@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 const $ = (s) => document.querySelector(s);
@@ -72,7 +76,8 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
-const efecto = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultColor: [0.1, 0.06, 0.08] });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1233);
@@ -84,15 +89,23 @@ controls.enablePan = false; controls.enableDamping = true;
 controls.minDistance = 4; controls.maxDistance = 24; controls.maxPolarAngle = 1.38;
 controls.target.set(0, 1, 0);
 
+// Brillo de las luces (velitas, bombillos, ventanas) como en una foto de noche.
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.06;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.55, 1.05);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
 });
 
 // Sombreado tipo caricatura (3 tonos).
-const grad = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
-grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
-const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra });
+const toon = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...extra });
 const sinBorde = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
 const basica = (opts) => sinBorde(new THREE.MeshBasicMaterial(opts));
 
@@ -101,7 +114,7 @@ function toonify(root) {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); // el bus viene sin normales y se vería negro
-    const conv = (m) => toon(m.color, { map: m.map, name: m.name, vertexColors: m.vertexColors });
+    const conv = (m) => { const c = m.clone(); c.metalness = Math.min(c.metalness, 0.1); return c; }; // copia propia para poder teñir cada una
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
   });
   return root;
@@ -190,13 +203,13 @@ function lluvia(pos, emojis, n = 10) {
 }
 
 // ---------- Luz y cielo ----------
-scene.add(new THREE.HemisphereLight(0x7f95e0, 0x2e2238, 0.6));
-const luna = new THREE.DirectionalLight(0xb4c4ff, 0.55);
+scene.add(new THREE.HemisphereLight(0x4a5fa8, 0x1c1420, 0.22));
+const luna = new THREE.DirectionalLight(0x9fb3ff, 0.3);
 luna.position.set(-12, 20, 12); luna.castShadow = true;
 luna.shadow.mapSize.set(2048, 2048);
 Object.assign(luna.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, far: 70 });
 scene.add(luna);
-esfera(2.2, basica({ color: 0xfff4d6 }), -26, 24, -48);
+esfera(2.2, basica({ color: new THREE.Color(0xfff4d6).multiplyScalar(2.5) }), -26, 24, -48);
 
 const estrellas = new THREE.BufferGeometry();
 estrellas.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 1500 }, (_, i) =>
@@ -204,11 +217,11 @@ estrellas.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({
 scene.add(new THREE.Points(estrellas, new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, fog: false })));
 
 // ---------- Calle ----------
-caja(140, 0.1, 70, 0x6b5a52, 0, -0.05, -5);                // tierra/adoquín
-caja(140, 0.02, 6, 0x3b3b48, 0, 0.01, -7);                 // calle
+caja(140, 0.1, 70, toon(0x4a3d38, { roughness: 0.95 }), 0, -0.05, -5);                // tierra/adoquín
+caja(140, 0.02, 6, toon(0x1c1e25, { roughness: 0.18, metalness: 0.35 }), 0, 0.01, -7); // calle mojada que refleja las luces
 for (let x = -66; x < 70; x += 4) caja(2, 0.02, 0.15, 0xf2c14e, x, 0.03, -7); // línea central
-caja(140, 0.04, 9, 0xb8a284, 0, 0.02, 0.5);                // andén de Paula
-caja(140, 0.04, 2.2, 0xb8a284, 0, 0.02, -11.1);            // andén de las casas
+caja(140, 0.04, 9, toon(0x8f7f6a, { roughness: 0.85 }), 0, 0.02, 0.5);                // andén de Paula
+caja(140, 0.04, 2.2, toon(0x8f7f6a, { roughness: 0.85 }), 0, 0.02, -11.1);            // andén de las casas
 
 // ---------- Cargar modelos ----------
 const loader = new GLTFLoader();
@@ -222,7 +235,7 @@ for (let i = 0, x = -36; x <= 36; i++, x += 9.6) {
   const m = toonify((i % 2 ? gCasa2 : gCasa).scene.clone(true));
   materiales(m, (mat) => {
     if (mat.name === "Beige") mat.color.set(COLORES_CASA[i % COLORES_CASA.length]);
-    if (mat.name === "LightYellow") { mat.emissive.set(0xffb85c); mat.emissiveIntensity = 0.7; }
+    if (mat.name === "LightYellow") { mat.emissive.set(0xffb85c); mat.emissiveIntensity = 1.4; }
   });
   const casa = ajustar(m, { largo: 9.4 });
   const prof = new THREE.Box3().setFromObject(casa).getSize(V()).z;
@@ -232,11 +245,11 @@ for (let i = 0, x = -36; x <= 36; i++, x += 9.6) {
 // Postes de luz con su luz cálida.
 const POSTES = [-24, -12, 0, 12, 24];
 toonify(gFarol.scene);
-materiales(gFarol.scene, (m) => { if (m.name === "Light") { m.emissive.set(0xffd27a); m.emissiveIntensity = 2; } });
+materiales(gFarol.scene, (m) => { if (m.name === "Light") { m.emissive.set(0xffd27a); m.emissiveIntensity = 4; } });
 for (const x of POSTES) {
   const p = ajustar(gFarol.scene.clone(true), { alto: 4.4 });
   p.position.set(x, 0, -3.8);
-  const luz = new THREE.PointLight(0xffc06b, 18, 13, 1.6);
+  const luz = new THREE.PointLight(0xffb45c, 30, 14, 1.6);
   luz.position.set(x, 4, -3.6); scene.add(luz);
 }
 
@@ -245,7 +258,7 @@ toonify(gPalma.scene);
 for (const [x, z] of [[-17, 4.6], [17, 4.6], [-30, 4.2], [30, 4.2]]) ajustar(gPalma.scene.clone(true), { alto: 5.5 }).position.set(x, 0, z);
 
 // Alumbrados: guirnaldas de bombillos de colores que titilan.
-const COLORES_LUZ = [0xff3b5c, 0xffd23f, 0x3bd16f, 0x3fa7ff, 0xff8cf0, 0xffffff].map((c) => new THREE.Color(c));
+const COLORES_LUZ = [0xff3b5c, 0xffd23f, 0x3bd16f, 0x3fa7ff, 0xff8cf0, 0xffffff].map((c) => new THREE.Color(c).multiplyScalar(3)); // más de 1 para que brillen con el bloom
 const guirnaldas = [];
 function guirnalda(a, b, comba = 0.8, n = 28) {
   const bombillos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), basica({ color: 0xffffff }), n);
@@ -266,9 +279,9 @@ for (let x = -30; x <= 30; x += 6) guirnalda(V(x, 5.2, -12), V(x + 3, 4.2, -3.8)
 // Velitas y faroles de papel a lo largo del andén (el 7 de diciembre).
 toonify(gVelas.scene);
 const llamas = [];
-materiales(gVelas.scene, (m) => { if (m.name === "Light") { m.emissive.set(0xff9a2e); m.emissiveIntensity = 2.5; llamas.push(m); } });
+materiales(gVelas.scene, (m) => { if (m.name === "Light") { m.emissive.set(0xff9a2e); m.emissiveIntensity = 5; llamas.push(m); } });
 const COLORES_FAROL = [0xff4f6d, 0xffc93c, 0x6ad16a, 0x5aa9ff];
-const faroles = COLORES_FAROL.map((c) => toon(c, { emissive: c, emissiveIntensity: 0.9, transparent: true, opacity: 0.92 }));
+const faroles = COLORES_FAROL.map((c) => toon(c, { emissive: c, emissiveIntensity: 2.2, transparent: true, opacity: 0.92 }));
 for (let i = 0, x = -22; x <= 22; i++, x += 1.4) {
   if (Math.abs(x) < 3) continue; // frente a la barra queda despejado
   if (i % 2) ajustar(gVelas.scene.clone(true), { alto: 0.32 }).position.set(x, 0.04, 4.5);
@@ -295,6 +308,7 @@ const toldo = caja(4.8, 0.1, 2, toon(0xffffff, { map: rayas.tex }), BARRA.x, 2.6
 toldo.rotation.x = -0.12;
 plano(letrero("🍵 Matcha de mi churca 🍣", { borde: "#8db255" }), 3.2, 0.6, BARRA.x, 3.05, BARRA.z + 0.75);
 caja(4.6, 2.6, 0.1, 0xf6e7c8, BARRA.x, 1.3, BARRA.z - 1.05); // pared de atrás
+for (const dx of [-1.2, 1.2]) { const l = new THREE.PointLight(0xffc27a, 6, 6, 1.4); l.position.set(BARRA.x + dx, 2.3, BARRA.z + 0.2); scene.add(l); } // bombillos cálidos bajo el toldo
 
 const interactivos = [];
 const tocable = (obj, accion) => { obj.userData.accion = accion; interactivos.push(obj); return obj; };
@@ -429,42 +443,35 @@ const B = { x: -50, parado: 0, yaParo: false };
 bus.position.set(B.x, 0, -6.2);
 
 // ---------- Paula ----------
+// Sirve con cualquier modelo con huesos: el de Quaternius o el que salga de Tripo con sus fotos.
+const buscarClip = (clips, ...pats) => { for (const p of pats) { const c = clips.find((a) => p.test(a.name)); if (c) return c; } };
+function acciones3D(mezclador, clips, mapa) {
+  return Object.fromEntries(Object.entries(mapa).map(([k, pats]) => { const c = buscarClip(clips, ...pats); return [k, c && mezclador.clipAction(c)]; }));
+}
+const normal = (n) => n.toLowerCase().replace(/[^a-z]/g, "");
+const MANOS = ["palmr", "righthand", "mixamorigrighthand", "handr", "rhand", "righthandindex", "wristr", "rightwrist"];
+
 const paulaModelo = toonify(gPaula.scene);
-const COLORES_PAULA = { Shirt: 0x8a1e30, Pants: 0xb9bd9c, Skin: 0xc98b5e, Hair: 0x171010, HairBase: 0x171010, Shoes: 0xf5f5f5, Socks: 0xffffff, Eyes: 0x1b1210 };
-materiales(paulaModelo, (m) => { if (COLORES_PAULA[m.name]) m.color.set(COLORES_PAULA[m.name]); });
-const paula = ajustar(paulaModelo, { alto: 1.25 });
+const COLORES_PAULA = { Shirt: 0x7d1a2c, Pants: 0xb3b795, Skin: 0xb9805a, Hair: 0x120c0b, HairBase: 0x120c0b, Shoes: 0xf2f2f2, Socks: 0xffffff };
+materiales(paulaModelo, (m) => { if (COLORES_PAULA[m.name]) { m.color.set(COLORES_PAULA[m.name]); m.roughness = m.name === "Hair" ? 0.45 : 0.8; } });
+const paula = ajustar(paulaModelo, { alto: 1.6 });
 paula.position.set(0, 0, 2);
 paulaModelo.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
-const hueso = (n) => paulaModelo.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); // el cargador quita los puntos: "Palm.R" → "PalmR"
-const cabeza = hueso("Head"), mano = hueso("Palm.R") || hueso("MiddleHand.R");
-const CABEZA_GRANDE = 1.65; // proporciones chibi, como en los juegos de aldea
-
-// Cola de caballo pegada a la cabeza.
-paula.updateMatrixWorld(true);
-{
-  const pelo = toon(COLORES_PAULA.Hair);
-  const cola = new THREE.Group();
-  esfera(0.07, pelo, 0, 0, 0, cola);
-  esfera(0.06, pelo, 0, -0.1, -0.03, cola).scale.set(0.9, 1.5, 0.9);
-  esfera(0.045, pelo, 0, -0.22, -0.05, cola).scale.set(0.8, 1.6, 0.8);
-  const pc = cabeza.getWorldPosition(V());
-  cola.position.copy(pc).add(V(0, 0.16, -0.11));
-  scene.add(cola); cabeza.attach(cola);
-}
+let mano = null;
+paulaModelo.traverse((o) => { if (!mano && o.isBone && MANOS.includes(normal(o.name))) mano = o; });
 
 const mixer = new THREE.AnimationMixer(paulaModelo);
-const clip = (n) => gPaula.animations.find((a) => a.name.endsWith(n));
-const acc = {
-  quieta: mixer.clipAction(clip("Female_Idle")),
-  camina: mixer.clipAction(clip("Female_Walk")),
-  corre: mixer.clipAction(clip("Female_Run")),
-  aplaude: mixer.clipAction(clip("Female_Clapping")),
-};
-acc.aplaude.setLoop(THREE.LoopOnce); acc.aplaude.clampWhenFinished = true;
-let actual = acc.quieta; actual.play();
+const acc = acciones3D(mixer, gPaula.animations, {
+  quieta: [/female_idle/i, /idle/i, /stand/i],
+  camina: [/female_walk/i, /walk/i],
+  corre: [/female_run$/i, /run/i, /walk/i],
+  aplaude: [/clap/i, /wave/i, /cheer/i, /happy/i, /jump/i],
+});
+if (acc.aplaude) { acc.aplaude.setLoop(THREE.LoopOnce); acc.aplaude.clampWhenFinished = true; }
+let actual = acc.quieta; actual?.play();
 function animar(a) {
-  if (a === actual) return;
-  a.reset().fadeIn(0.25).play(); actual.fadeOut(0.25); actual = a;
+  if (!a || a === actual) return;
+  a.reset().fadeIn(0.25).play(); actual?.fadeOut(0.25); actual = a;
 }
 mixer.addEventListener("finished", (e) => { if (e.action === acc.aplaude) animar(acc.quieta); });
 
@@ -505,7 +512,7 @@ function moverPaula(dt) {
   if (dir.lengthSq()) {
     dir.normalize();
     const falta = P.destino ? paula.position.distanceTo(P.destino) : Infinity;
-    paula.position.addScaledVector(dir, Math.min((rapido ? 3.6 : 1.9) * dt, falta));
+    paula.position.addScaledVector(dir, Math.min((rapido ? 3.4 : 1.5) * dt, falta));
     limitar(paula.position);
     P.yaw = Math.atan2(dir.x, dir.z);
     animar(rapido ? acc.corre : acc.camina);
@@ -517,39 +524,48 @@ function moverPaula(dt) {
 }
 
 // ---------- Gatos ----------
+// Si existe modelos/gato-<archivo>.glb (hecho en Tripo con su foto) se usa ese; si no, el gato genérico teñido.
 const GATOS = [
-  { nombre: "Lula", color: 0xe3a46c },
-  { nombre: "Itachi", color: 0xf2cc96 },
-  { nombre: "Limón", color: 0x4a4a4a },
-  { nombre: "Pequeñín", color: 0xffffff },
+  { nombre: "Lula", archivo: "lula", color: 0xc98f5f },
+  { nombre: "Itachi", archivo: "itachi", color: 0xd9b080 },
+  { nombre: "Limón", archivo: "limon", color: 0x3a3a3a },
+  { nombre: "Pequeñín", archivo: "pequenin", color: 0xe6e6e6 },
 ];
-const clipGato = (n) => gGato.animations.find((a) => a.name.endsWith(`|${n}`));
+const propios = await Promise.all(GATOS.map((g) => loader.loadAsync(`modelos/gato-${g.archivo}.glb`).catch(() => null)));
 const gatos = GATOS.map((g, i) => {
-  const m = toonify(SkeletonUtils.clone(gGato.scene));
-  materiales(m, (mat) => mat.color.set(g.color));
+  const fuente = propios[i] || gGato;
+  const m = toonify(SkeletonUtils.clone(fuente.scene));
+  if (!propios[i]) materiales(m, (mat) => mat.color.set(g.color));
   m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
-  const obj = ajustar(m, { alto: 0.5 });
-  obj.position.set(-8 + i * 5, 0, 1 + (i % 2) * 2);
+  const obj = ajustar(m, { alto: 0.4 });
+  const ang = i * (Math.PI / 2) + Math.PI / 4;
+  obj.position.set(Math.sin(ang) * 1.3, 0, 2 + Math.cos(ang) * 1.3); // nacen alrededor de Paula
   tocable(obj, `gato:${i}`);
   const mezclador = new THREE.AnimationMixer(m);
-  const a = Object.fromEntries(["Idle", "Walk", "Run", "Idle_Eating", "Headbutt"].map((n) => [n, mezclador.clipAction(clipGato(n))]));
-  a.Headbutt.setLoop(THREE.LoopOnce); a.Headbutt.clampWhenFinished = true;
-  a.Idle.play();
+  const a = acciones3D(mezclador, fuente.animations, {
+    Idle: [/\|idle$/i, /idle/i, /sit/i],
+    Walk: [/\|walk$/i, /walk/i],
+    Run: [/\|run$/i, /run/i, /walk/i],
+    Idle_Eating: [/eat/i, /idle/i],
+    Headbutt: [/headbutt/i, /jump/i, /attack/i, /idle/i],
+  });
+  if (a.Headbutt) { a.Headbutt.setLoop(THREE.LoopOnce); a.Headbutt.clampWhenFinished = true; }
+  a.Idle?.play();
   const nombre = new THREE.Sprite(sinBorde(new THREE.SpriteMaterial({ map: letrero(g.nombre, { w: 512, h: 160, fuente: 90, borde: "#e8b4b8" }), transparent: true, depthWrite: false })));
-  nombre.scale.set(0.42, 0.13, 1); nombre.position.y = 0.75; obj.add(nombre);
+  nombre.scale.set(0.42, 0.13, 1); nombre.position.y = 0.62; obj.add(nombre);
   const gato = { ...g, i, obj, mezclador, a, actual: a.Idle, destino: null, espera: Math.random() * 3, mimo: 0 };
   mezclador.addEventListener("finished", () => { gato.mimo = 0; animarGato(gato, a.Idle); });
   return gato;
 });
 function animarGato(g, a) {
-  if (g.actual === a) return;
-  a.reset().fadeIn(0.2).play(); g.actual.fadeOut(0.2); g.actual = a;
+  if (!a || g.actual === a) return;
+  a.reset().fadeIn(0.2).play(); g.actual?.fadeOut(0.2); g.actual = a;
 }
 function moverGato(g, dt, t) {
   g.mezclador.update(dt);
   if (g.mimo > 0) return;
   const pos = g.obj.position, dPaula = pos.distanceTo(paula.position);
-  if (dPaula < 7) {
+  if (dPaula < 12) {
     // se le acercan y se acomodan alrededor de ella
     const ang = g.i * (Math.PI / 2) + Math.sin(t * 0.3 + g.i) * 0.4 + paula.rotation.y + Math.PI / 4;
     g.destino = V(paula.position.x + Math.sin(ang) * 0.75, 0, paula.position.z + Math.cos(ang) * 0.75);
@@ -561,7 +577,7 @@ function moverGato(g, dt, t) {
   if (d < 0.12) {
     g.destino = null; g.espera = 2 + Math.random() * 4;
     animarGato(g, Math.random() < 0.3 ? g.a.Idle_Eating : g.a.Idle);
-    if (dPaula < 7) g.obj.rotation.y = Math.atan2(paula.position.x - pos.x, paula.position.z - pos.z);
+    if (dPaula < 12) g.obj.rotation.y = Math.atan2(paula.position.x - pos.x, paula.position.z - pos.z);
     return;
   }
   const corre = d > 2.5;
@@ -584,7 +600,8 @@ const acciones = {
       return;
     }
     irA(...frenteBarra(VASITO_BASE.x), () => {
-      vasito.position.copy(mano.getWorldPosition(V())); mano.attach(vasito);
+      const sosten = mano || paula;
+      vasito.position.copy(mano ? mano.getWorldPosition(V()) : paula.localToWorld(V(0.22, 0.95, 0.12))); sosten.attach(vasito);
       P.conVasito = true; animar(acc.aplaude);
       lluvia(paula.position.clone().setY(1.4), ["💚", "🍵", "💛"], 12);
       avisar("Mmm… matcha 🍵💚 ¡Feliz día de velitas, mi churca!");
@@ -607,6 +624,7 @@ function gatoTocado(i) {
   g.mimo = 1; g.destino = null;
   g.obj.rotation.y = Math.atan2(paula.position.x - g.obj.position.x, paula.position.z - g.obj.position.z);
   animarGato(g, g.a.Headbutt);
+  if (!g.a.Headbutt) setTimeout(() => (g.mimo = 0), 1200);
   lluvia(g.obj.position.clone().setY(0.8), ["💛", "🐾"], 6);
   avisar(`Miau 💛 — ${g.nombre}`);
 }
@@ -652,7 +670,6 @@ renderer.setAnimationLoop(() => {
 
   moverPaula(dt);
   mixer.update(dt);
-  cabeza.scale.setScalar(CABEZA_GRANDE); // después del mixer, que reescribe la escala del hueso
   gatos.forEach((g) => moverGato(g, dt, t));
 
   // la cámara sigue a Paula sin perder el ángulo que eligió quien mira
@@ -670,10 +687,10 @@ renderer.setAnimationLoop(() => {
   bus.position.x = B.x; bus.position.y = B.parado > 0 ? 0 : Math.abs(Math.sin(t * 9)) * 0.03;
 
   // velitas que titilan
-  const f = 2.2 + Math.sin(t * 13) * 0.3 + Math.sin(t * 7.3) * 0.3;
+  const f = 4.5 + Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.6;
   llamas.forEach((m) => (m.emissiveIntensity = f));
   lucesVelas.forEach((l, i) => (l.intensity = 3 + Math.sin(t * 11 + i * 2) * 0.7 + Math.sin(t * 5.7 + i) * 0.5));
-  faroles.forEach((m, i) => (m.emissiveIntensity = 0.8 + Math.sin(t * 6 + i) * 0.12));
+  faroles.forEach((m, i) => (m.emissiveIntensity = 2.1 + Math.sin(t * 6 + i) * 0.3));
 
   // alumbrados que corren
   if ((tLuces += dt) > 0.45) {
@@ -709,7 +726,7 @@ renderer.setAnimationLoop(() => {
     pos.needsUpdate = true;
   }
 
-  efecto.render(scene, camera);
+  composer.render();
 });
 
 // ---------- Entrada ----------
