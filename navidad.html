@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Noche de velitas para mi churca 🕯️</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --crema: #fff7e6; --vino: #7a1f2b; --matcha: #8db255; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1530; font-family: Fredoka, system-ui, sans-serif; color: #3b2a20; }
+    canvas { display: block; touch-action: none; }
+    .burbuja { background: var(--crema); border-radius: 22px; padding: .7em 1.1em; box-shadow: 0 6px 0 rgba(0,0,0,.18); }
+    #titulo { position: fixed; top: 14px; left: 14px; margin: 0; font-size: clamp(1rem, 2.6vw, 1.5rem); font-weight: 600; }
+    #volver { position: fixed; top: 14px; right: 14px; text-decoration: none; color: inherit; font-weight: 600; }
+    #ayuda { position: fixed; bottom: 14px; left: 14px; max-width: min(430px, 60vw); font-size: .9rem; margin: 0; }
+    #toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); font-size: 1.05rem; text-align: center; max-width: 90vw;
+             opacity: 0; transition: opacity .3s; pointer-events: none; }
+    #toast.ver { opacity: 1; }
+    #radio { position: fixed; bottom: 14px; right: 14px; display: grid; gap: .35em; width: min(300px, 80vw); }
+    #radio .nombre { font-weight: 600; font-size: .95rem; min-height: 2.4em; }
+    #radio .botones { display: flex; gap: .4em; }
+    #radio button, #empezar { font: 600 1rem Fredoka, sans-serif; border: 0; border-radius: 999px; padding: .45em .9em; cursor: pointer;
+             background: var(--matcha); color: #fff; box-shadow: 0 4px 0 #5e7d33; }
+    #radio button:active, #empezar:active { transform: translateY(3px); box-shadow: 0 1px 0 #5e7d33; }
+    #radio button:focus-visible, #empezar:focus-visible, #volver:focus-visible { outline: 3px solid #f2c14e; outline-offset: 3px; }
+    #inicio { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(13, 21, 48, .78); }
+    #inicio .burbuja { text-align: center; max-width: 420px; }
+    #inicio h1 { margin: .2em 0; font-size: 1.6rem; }
+    #creditos { position: fixed; bottom: 2px; left: 50%; transform: translateX(-50%); color: #9fb0d8; font-size: .65rem; margin: 0; white-space: nowrap; }
+    #creditos a { color: inherit; }
+    #yt { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    @media (max-width: 640px) { #ayuda { display: none; } }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <h1 id="titulo" class="burbuja">🕯️ Noche de velitas para mi churca</h1>
+  <a id="volver" class="burbuja" href="index.html">← Volver</a>
+  <p id="ayuda" class="burbuja">Toca el piso para caminar (o usa las flechas). Toca el matcha 🍵, la radio 📻, el televisor 📺, los peluches o los gatos.</p>
+  <p id="toast" class="burbuja" role="status" aria-live="polite"></p>
+
+  <section id="radio" class="burbuja" aria-label="Radio decembrina">
+    <span>📻 Radio decembrina</span>
+    <span class="nombre" id="cancion">Apagada</span>
+    <div class="botones">
+      <button id="ant" type="button" aria-label="Canción anterior">⏮</button>
+      <button id="play" type="button" aria-label="Reproducir o pausar">▶</button>
+      <button id="sig" type="button" aria-label="Siguiente canción">⏭</button>
+    </div>
+  </section>
+
+  <div id="inicio">
+    <div class="burbuja">
+      <h1>Feliz día de velitas, mi churca 💚</h1>
+      <p id="cargando">Prendiendo las velitas…</p>
+      <button id="empezar" type="button" hidden>Entrar a la calle 🕯️</button>
+    </div>
+  </div>
+
+  <p id="creditos">Modelos: Quaternius y Kenney (CC0) · Bus: <a href="https://poly.pizza/m/4CPpvEmrMoF">Poly by Google</a> (CC-BY 3.0)</p>
+  <div id="yt" aria-hidden="true"></div>
+
+  <script src="motivos.js?v=2"></script>
+  <script type="module" src="navidad.js?v=1"></script>
+  <script src="https://www.youtube.com/iframe_api" async></script>
+</body>
+</html>
