@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIUMMQyuOhIa8Zn+z0zwJ473Rc9HHPbFhL5uKnLTLy8=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://open.spotify.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Noche de velitas para mi churca 🕯️</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
@@ -30,7 +32,10 @@
     #inicio h1 { margin: .2em 0; font-size: 1.6rem; }
     #creditos { position: fixed; bottom: 2px; left: 50%; transform: translateX(-50%); color: #9fb0d8; font-size: .65rem; margin: 0; white-space: nowrap; }
     #creditos a { color: inherit; }
-    #yt { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    #salir { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); font: 600 1rem Fredoka, sans-serif; border: 0; border-radius: 999px;
+             padding: .5em 1.1em; cursor: pointer; background: #ff4fd8; color: #fff; box-shadow: 0 4px 0 #a12e8a, 0 0 18px rgba(255,79,216,.6); }
+    #salir:focus-visible { outline: 3px solid #f2c14e; outline-offset: 3px; }
+    #spotify { width: 100%; height: 152px; border: 0; border-radius: 12px; }
     @media (max-width: 640px) { #ayuda { display: none; } }
   </style>
   <script type="importmap">
@@ -42,33 +47,25 @@
 </head>
 <body>
   <h1 id="titulo" class="burbuja">🕯️ Noche de velitas para mi churca</h1>
-  <a id="volver" class="burbuja" href="index.html">← Volver</a>
-  <p id="ayuda" class="burbuja">Toca el piso para caminar (o usa las flechas). Toca el matcha 🍵, la radio 📻, el televisor 📺, los peluches o los gatos.</p>
+  <a id="volver" class="burbuja" href="index.html">💌 Página de Pau</a>
+  <p id="ayuda" class="burbuja">Pau está en su cuarto escuchando música 🎧 con Lula en las piernas. Toca la compu 💻 y dale play a la música en el reproductor de Spotify, y toca a los gatos 💤, los peluches, el matcha 🍵, el sushi 🍣, el arbolito 🎄 las velitas de la ventana o las teclas del piano 🎹.</p>
   <p id="toast" class="burbuja" role="status" aria-live="polite"></p>
 
   <section id="radio" class="burbuja" aria-label="Radio decembrina">
     <span>📻 Radio decembrina</span>
-    <span class="nombre" id="cancion">Apagada</span>
-    <div class="botones">
-      <button id="ant" type="button" aria-label="Canción anterior">⏮</button>
-      <button id="play" type="button" aria-label="Reproducir o pausar">▶</button>
-      <button id="sig" type="button" aria-label="Siguiente canción">⏭</button>
-    </div>
+    <iframe id="spotify" title="Playlist Música de Diciembre de Discos Fuentes en Spotify" src="https://open.spotify.com/embed/playlist/6twWILqpwek4uGqRQ7U7UW?theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
   </section>
 
   <div id="inicio">
     <div class="burbuja">
       <h1>Feliz día de velitas, mi churca 💚</h1>
       <p id="cargando">Prendiendo las velitas…</p>
-      <button id="empezar" type="button" hidden>Entrar a la calle 🕯️</button>
+      <button id="empezar" type="button" hidden>Entrar al cuarto 🕯️</button>
     </div>
   </div>
 
-  <p id="creditos">Modelos: Quaternius y Kenney (CC0) · Bus: <a href="https://poly.pizza/m/4CPpvEmrMoF">Poly by Google</a> (CC-BY 3.0)</p>
-  <div id="yt" aria-hidden="true"></div>
+  <p id="creditos">Cuarto: <a href="https://github.com/andrewwoan/sooahs-room-folio">Room Folio de Andrew Woan</a> (MIT) · Paula, los gatos, los peluches y el bus: hechos con Tripo AI · Foto del afiche: <a href="https://commons.wikimedia.org/wiki/File:Rauw_Alejandro_Vice_Versa_Tour.jpg">Eric Alvarez</a> (CC BY-SA 2.0)</p>
 
-  <script src="motivos.js?v=2"></script>
-  <script type="module" src="navidad.js?v=1"></script>
-  <script src="https://www.youtube.com/iframe_api" async></script>
+  <script type="module" src="navidad.js?v=13"></script>
 </body>
 </html>
