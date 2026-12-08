@@ -43,14 +43,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b1430); // el cuarto flota como una maqueta
 const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
 const celular = innerWidth < 768;
-camera.position.set(...(celular ? [29.6, 14, 31.4] : [12.5, 7.2, 12.8]));
+camera.position.set(...(celular ? [26.5, 13, 27.5] : [12.5, 7.2, 12.8]));
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false; controls.enableDamping = true;
 controls.minDistance = 6; controls.maxDistance = 45;
 // Solo desde el lado abierto del cuarto (las dos paredes siempre quedan atrás).
 controls.minAzimuthAngle = 0; controls.maxAzimuthAngle = Math.PI / 2;
 controls.minPolarAngle = 0.2; controls.maxPolarAngle = Math.PI / 2;
-controls.target.set(...(celular ? [-0.08, 3.3, -0.74] : [0.2, 2.6, -0.9]));
+controls.target.set(...(celular ? [-0.1, 2.2, -0.75] : [0.2, 2.6, -0.9]));
 
 // Brillo de las luces (velitas, bombillos, ventanas) como en una foto de noche.
 const pmrem = new THREE.PMREMGenerator(renderer);
